@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4WD Car — Control Panel</title>
+<style>
+  body{font-family:system-ui,Arial,sans-serif;margin:0;background:#111;color:#eee}
+  header{padding:14px 18px;background:#1b1b1b;font-size:20px;font-weight:600}
+  .wrap{display:flex;flex-wrap:wrap;gap:18px;padding:18px}
+  .col{flex:1 1 320px}
+  button{font-size:18px;padding:14px 16px;margin:6px 0;width:100%;border:0;border-radius:10px;color:#fff;cursor:pointer}
+  .exp{background:#2a6fdb} .exp:disabled{background:#444;cursor:not-allowed}
+  #stop{background:#c0392b;font-size:22px;padding:20px}
+  img#cam{width:100%;border-radius:10px;background:#000;min-height:240px}
+  pre#out{background:#000;color:#0f0;padding:10px;border-radius:8px;height:180px;overflow:auto;white-space:pre-wrap}
+  #cd{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;font-size:140px;font-weight:800}
+  .run{color:#ffcc00;min-height:22px;padding:0 18px}
+</style>
+</head>
+<body>
+<header>4WD Smart Car — Verification Control Panel <span style="opacity:.6;font-size:14px">[project / team here]</span></header>
+<div class="run" id="runline">Idle.</div>
+<div class="wrap">
+  <div class="col">
+    <button class="exp" data-name="servo_rgb" data-wheels="0">3.4 — Servo + RGB</button>
+    <button class="exp" data-name="tcp" data-wheels="0">4.4 — TCP Control</button>
+    <button class="exp" data-name="line" data-wheels="1">3.9 — Line Following</button>
+    <button class="exp" data-name="avoid" data-wheels="1">3.11 — Obstacle Avoidance</button>
+    <button class="exp" data-name="slalom" data-wheels="1" style="background:#8e44ad">题3 — 绕桩 / Slalom (line + poles)</button>
+    <button class="exp" data-name="hospital" data-wheels="1" style="background:#16a085">💊 Smart Hospital Delivery (FSM: pharmacy → Room B → home)</button>
+    <button class="exp" data-name="patrol" data-wheels="1" style="background:#34495e">🌙 Night Guard Patrol (line + intruder alarm)</button>
+    <button class="exp" data-name="delivery" data-wheels="1" style="background:#d35400">🍔 Food Delivery (curve route + camera pickup + return)</button>
+    <button id="stop">■ STOP</button>
+    <pre id="out"></pre>
+  </div>
+  <div class="col">
+    <img id="cam" src="http://192.168.50.1:8080/?action=stream" alt="camera stream">
+  </div>
+</div>
+<div id="cd">3</div>
+<script>
+const out=document.getElementById('out'), runline=document.getElementById('runline');
+const cd=document.getElementById('cd');
+async function post(p){return fetch(p,{method:'POST'});}
+async function poll(){
+  try{
+    const s=await (await fetch('/status')).json();
+    out.textContent=s.output||'';
+    const busy=!!s.running;
+    document.querySelectorAll('.exp').forEach(b=>b.disabled=busy);
+    runline.textContent=busy?('Running: '+s.running):'Idle.';
+  }catch(e){runline.textContent='(server unreachable)';}
+}
+async function countdown(){
+  return new Promise(res=>{
+    let n=3; cd.style.display='flex'; cd.textContent=n;
+    const t=setInterval(()=>{n--; if(n<=0){clearInterval(t);cd.style.display='none';res();}else{cd.textContent=n;}},1000);
+  });
+}
+document.querySelectorAll('.exp').forEach(b=>b.addEventListener('click',async()=>{
+  if(b.dataset.wheels==='1'){await countdown();}
+  const r=await post('/run/'+b.dataset.name);
+  if(r.status===409){runline.textContent='Busy — stop the current experiment first.';}
+  poll();
+}));
+document.getElementById('stop').addEventListener('click',async()=>{await post('/stop');poll();});
+setInterval(poll,1000); poll();
+</script>
+</body>
+</html>
